@@ -47,7 +47,7 @@ function drawCard(
   const { weekday = 0, festive = 0 } = card.amounts
   const showBreakdown = mergeChoirs && weekday !== 0 && festive !== 0
   const total = amountFormat.format(weekday + festive)
-  const amountsTop = flapFold + (showBreakdown ? 9 : 17)
+  const amountsTop = flapFold + (showBreakdown ? 5 : 17)
 
   function amountRow(label: string, value: string, rowY: number, size: number) {
     doc.fontSize(size).text(label, left, rowY, { lineBreak: false })
@@ -58,10 +58,10 @@ function drawCard(
     doc.text(total, left + (textWidth - doc.widthOfString(total)) / 2, amountsTop, { lineBreak: false })
   } else if (showBreakdown) {
     amountRow('Будний хор:', amountFormat.format(weekday), amountsTop, 9)
-    amountRow('Праздничный хор:', amountFormat.format(festive), amountsTop + 9.5, 9)
+    amountRow('Праздничный хор:', amountFormat.format(festive), amountsTop + 13, 9)
     doc.lineWidth(0.45).strokeColor('#555555')
-      .moveTo(left, amountsTop + 19.5).lineTo(right, amountsTop + 19.5).stroke()
-    amountRow('Итого:', total, amountsTop + 20, 9.5)
+      .moveTo(left, amountsTop + 26).lineTo(right, amountsTop + 26).stroke()
+    amountRow('Итого:', total, amountsTop + 28, 9.5)
   } else {
     amountRow(weekday !== 0 ? 'Будний хор:' : 'Праздничный хор:', total, amountsTop, 11)
   }
