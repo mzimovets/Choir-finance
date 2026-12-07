@@ -48,5 +48,8 @@ export function getPayoutCards(rows: PayoutRow[], mergeChoirs: boolean): PayoutC
     }
   }
 
-  return cards.sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+  const printableCards = mergeChoirs
+    ? cards.filter(({ amounts }) => (amounts.weekday ?? 0) !== 0 || (amounts.festive ?? 0) !== 0)
+    : cards
+  return printableCards.sort((a, b) => a.name.localeCompare(b.name, 'ru'))
 }

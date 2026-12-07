@@ -37,7 +37,9 @@ function drawCard(
   doc.fillColor('#161616').fontSize(11)
   const heading = `${card.name} · ${monthLabel}`
   const separateDate = doc.widthOfString(heading) > right - left
-  const contentHeight = (mergeChoirs ? 69 : 40) + (separateDate ? 12 : 0)
+  const { weekday = 0, festive = 0 } = card.amounts
+  const showBreakdown = mergeChoirs && weekday !== 0 && festive !== 0
+  const contentHeight = (showBreakdown ? 69 : 40) + (separateDate ? 12 : 0)
   const top = y + (height - contentHeight) / 2
   const title = separateDate ? card.name : heading
   doc.fontSize(Math.min(11, 11 * (right - left) / doc.widthOfString(title)))
@@ -46,7 +48,6 @@ function drawCard(
     doc.fontSize(9).fillColor('#555555').text(monthLabel, left, top + 13, { lineBreak: false })
   }
   const amountsTop = top + (separateDate ? 33 : 21)
-  const { weekday = 0, festive = 0 } = card.amounts
   const total = amountFormat.format(weekday + festive)
   doc.fillColor('#161616')
 
@@ -59,6 +60,11 @@ function drawCard(
     doc.fontSize(size).text(label, left, rowY, { lineBreak: false })
     doc.text(value, right - doc.widthOfString(value), rowY, { lineBreak: false })
   }
+  if (!showBreakdown) {
+    amountRow(weekday !== 0 ? 'Будний хор:' : 'Праздничный хор:', total, amountsTop, 12)
+    return
+  }
+
   amountRow('Будний хор:', amountFormat.format(weekday), amountsTop, 10)
   amountRow('Праздничный хор:', amountFormat.format(festive), amountsTop + 14, 10)
   doc.lineWidth(0.45).strokeColor('#555555')
