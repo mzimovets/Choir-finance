@@ -1,6 +1,5 @@
 import path from 'node:path'
 import PDFDocument from 'pdfkit'
-import { splitName } from './nameFormat'
 import type { PayoutCard } from './payoutCards'
 
 const mm = (value: number) => value * 72 / 25.4
@@ -39,16 +38,16 @@ function drawCard(
     .moveTo(rightFold, y).lineTo(rightFold, y + height)
     .moveTo(x, flapFold).lineTo(x + width, flapFold).stroke().restore()
 
-  const surname = splitName(card.name).lastName.toLocaleUpperCase('ru-RU')
-  doc.fillColor('#161616').fontSize(14)
-  doc.fontSize(Math.min(14, 14 * textWidth / doc.widthOfString(surname)))
-  const surnameY = y + (flapFold - y - doc.currentLineHeight()) / 2
-  doc.text(surname, left + (textWidth - doc.widthOfString(surname)) / 2, surnameY, { lineBreak: false })
+  const heading = `${card.name} · ${monthLabel}`
+  doc.fillColor('#161616').fontSize(12)
+  doc.fontSize(Math.min(12, 12 * textWidth / doc.widthOfString(heading)))
+  const headingY = y + (flapFold - y - doc.currentLineHeight()) / 2
+  doc.text(heading, left + (textWidth - doc.widthOfString(heading)) / 2, headingY, { lineBreak: false })
 
   const { weekday = 0, festive = 0 } = card.amounts
   const showBreakdown = mergeChoirs && weekday !== 0 && festive !== 0
   const total = amountFormat.format(weekday + festive)
-  const amountsTop = flapFold + (showBreakdown ? 4 : 10)
+  const amountsTop = flapFold + (showBreakdown ? 9 : 17)
 
   function amountRow(label: string, value: string, rowY: number, size: number) {
     doc.fontSize(size).text(label, left, rowY, { lineBreak: false })
@@ -66,17 +65,12 @@ function drawCard(
   } else {
     amountRow(weekday !== 0 ? 'Будний хор:' : 'Праздничный хор:', total, amountsTop, 11)
   }
-
-  const details = `${card.name} · ${monthLabel}`
-  doc.fontSize(8).fillColor('#555555')
-  doc.fontSize(Math.min(8, 8 * textWidth / doc.widthOfString(details)))
-    .text(details, left, y + height - 12, { lineBreak: false })
 }
 
 export function createPayoutCardsPdf(cards: PayoutCard[], month: string, mergeChoirs: boolean): Promise<Buffer> {
   const [year, monthNumber] = month.split('-')
   const monthName = monthFormat.format(new Date(Date.UTC(2000, Number(monthNumber) - 1)))
-  const monthLabel = `${monthName[0].toLocaleUpperCase('ru-RU')}${monthName.slice(1)} ${year} г.`
+  const monthLabel = `${monthName[0].toLocaleUpperCase('ru-RU')}${monthName.slice(1)} ${year}г.`
   const doc = new PDFDocument({
     size: 'A4', layout: 'landscape', margin: 0, autoFirstPage: false,
     info: { Title: `Карточки выплат · ${monthLabel}` },
