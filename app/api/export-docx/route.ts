@@ -6,6 +6,7 @@ import {
 } from 'docx'
 import { getSession } from '@/lib/auth'
 import { getSettings } from '@/lib/settings'
+import { getStatementRows } from '@/lib/monthlyStatement'
 import { attendancesOf, sumAttendances } from '@/lib/types'
 import type { Member } from '@/lib/types'
 import { shortName } from '@/lib/nameFormat'
@@ -184,26 +185,15 @@ export async function GET(req: NextRequest) {
     return new Response(grpBuf as unknown as BodyInit, { headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(grpFname)}` } })
   }
 
-  // Сумма по певчему = сумма всех его выходов за месяц
-  function memberTotal(member: Member): number {
-    return events.reduce((s, ev) => {
-      return s + sumAttendances(attendancesOf(ev, member._id))
-    }, 0)
-  }
-
   // Настройка «скрывать без выплат» — та же, что в табеле
   const settings = await getSettings(session.choirType)
-  const monthTotal = (mid: string) => events.reduce((sum, ev) => {
-    return sum + sumAttendances(attendancesOf(ev, mid))
-  }, 0)
-  const listedMembers = settings.hideZeroMembers
-    ? members.filter(m => monthTotal(m._id) !== 0)
-    : members
+  const listedRows = getStatementRows(events, members)
+    .filter(({ amount }) => !settings.hideZeroMembers || amount !== 0)
 
-  const singers = listedMembers.filter(m => m.role !== 'reader')
-  const readers = listedMembers.filter(m => m.role === 'reader')
-  const singerTotal = singers.reduce((s, m) => s + memberTotal(m), 0)
-  const readerTotal = readers.reduce((s, m) => s + memberTotal(m), 0)
+  const singers = listedRows.filter(({ member }) => member.role !== 'reader')
+  const readers = listedRows.filter(({ member }) => member.role === 'reader')
+  const singerTotal = singers.reduce((s, { amount }) => s + amount, 0)
+  const readerTotal = readers.reduce((s, { amount }) => s + amount, 0)
   const grandTotal = singerTotal + readerTotal
 
   // Ширины колонок в DXA (1440 DXA = 1 дюйм).
@@ -230,13 +220,13 @@ export async function GET(req: NextRequest) {
   }))
 
   // ── Строки певчих ────────────────────────────────────────────
-  singers.forEach((member, mi) => {
+  singers.forEach(({ member, amount }, mi) => {
     rows.push(new TableRow({
       height: { value: 280, rule: HeightRule.ATLEAST },
       children: [
         cell(String(mi + 1),                           { align: AlignmentType.CENTER, width: W_NUM  }),
         cell(shortName(member.name, member.patronymic), { align: AlignmentType.LEFT,   width: W_NAME }),
-        cell(numFmt(memberTotal(member)),               { align: AlignmentType.RIGHT,  width: W_SUM  }),
+        cell(numFmt(amount),                            { align: AlignmentType.RIGHT,  width: W_SUM  }),
       ],
     }))
   })
@@ -270,13 +260,13 @@ export async function GET(req: NextRequest) {
     }))
 
     // ── Строки чтецов ────────────────────────────────────────────
-    readers.forEach((member, ri) => {
+    readers.forEach(({ member, amount }, ri) => {
       rows.push(new TableRow({
         height: { value: 280, rule: HeightRule.ATLEAST },
         children: [
           cell(String(singers.length + ri + 1),          { align: AlignmentType.CENTER, width: W_NUM  }),
           cell(shortName(member.name, member.patronymic), { align: AlignmentType.LEFT,   width: W_NAME }),
-          cell(numFmt(memberTotal(member)),               { align: AlignmentType.RIGHT,  width: W_SUM  }),
+          cell(numFmt(amount),                            { align: AlignmentType.RIGHT,  width: W_SUM  }),
         ],
       }))
     })

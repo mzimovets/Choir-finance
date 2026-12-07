@@ -14,6 +14,7 @@ import { MonthPicker, IconCalendar } from "@/components/MonthPicker";
 import { onDataChanged } from "@/lib/dataSignal";
 import { RecalcConfirm } from "@/components/RecalcConfirm";
 import { SpoilerAmount } from "@/components/SpoilerAmount";
+import { StatementDownloadModal } from "@/components/StatementDownloadModal";
 
 function monthStr() {
   const d = new Date();
@@ -53,7 +54,7 @@ export default function ExportPage() {
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(false);
   const [downloadingXlsx, setDownloadingXlsx] = useState(false);
-  const [downloadingDocx, setDownloadingDocx] = useState(false);
+  const [statementDownloadOpen, setStatementDownloadOpen] = useState(false);
   const [calOpen, setCalOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showFsBtn, setShowFsBtn] = useState(false);
@@ -152,7 +153,7 @@ export default function ExportPage() {
 
   async function downloadFile(url: string, fallback: string) {
     const res = await fetch(url);
-    if (!res.ok) return;
+    if (!res.ok) return res;
     const blob = await res.blob();
     const disp = res.headers.get("Content-Disposition") || "";
     const match = disp.match(/filename\*=UTF-8''(.+)/);
@@ -268,13 +269,11 @@ export default function ExportPage() {
     setDownloadingXlsx(false);
   }
 
-  async function handleExportDocx() {
-    setDownloadingDocx(true);
+  function downloadStatementTable() {
     const choirLabel = session?.choirType === 'festive' ? 'ПРАЗДНИЧНОГО' : 'БУДНЕГО';
     const defaultDocx = `ИТОГОВАЯ ВЕДОМОСТЬ ПО ВОЗНАГРАЖДЕНИЮ ${choirLabel} ХОРА ${MONTHS_UPPER[m - 1]} ${y} Г.`;
     const title = docxTitle || defaultDocx;
-    await downloadFile(`/api/export-docx?month=${month}&title=${encodeURIComponent(title)}`, `export_${month}.docx`);
-    setDownloadingDocx(false);
+    return downloadFile(`/api/export-docx?month=${month}&title=${encodeURIComponent(title)}`, `export_${month}.docx`);
   }
 
   async function handleMemberXlsx() {
@@ -589,20 +588,16 @@ export default function ExportPage() {
             </button>
             <div className="w-px h-6 bg-warm-400 mx-0.5 opacity-40" />
             <button
-              onClick={handleExportDocx}
-              disabled={downloadingDocx || events.length === 0}
-              title={`Скачать Word — ${monthLabel}`}
+              onClick={() => setStatementDownloadOpen(true)}
+              disabled={loading}
+              aria-haspopup="dialog"
+              aria-label="Скачать ведомость"
+              title={`Скачать ведомость — ${monthLabel}`}
               className="w-9 h-9 rounded-xl border border-warm-200 bg-white text-warm-600 flex items-center justify-center active:bg-warm-50 transition-colors disabled:opacity-30"
             >
-              {downloadingDocx ? (
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="animate-spin">
-                  <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeDasharray="40" strokeDashoffset="10" strokeLinecap="round"/>
-                </svg>
-              ) : (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                  <path fillRule="evenodd" clipRule="evenodd" d="M15.6111 1.5837C17.2678 1.34703 18.75 2.63255 18.75 4.30606V5.68256C19.9395 6.31131 20.75 7.56102 20.75 9.00004V19C20.75 21.0711 19.0711 22.75 17 22.75H7C4.92893 22.75 3.25 21.0711 3.25 19V5.00004C3.25 4.99074 3.25017 4.98148 3.2505 4.97227C3.25017 4.95788 3.25 4.94344 3.25 4.92897C3.25 4.02272 3.91638 3.25437 4.81353 3.12621L15.6111 1.5837ZM4.75 6.75004V19C4.75 20.2427 5.75736 21.25 7 21.25H17C18.2426 21.25 19.25 20.2427 19.25 19V9.00004C19.25 7.7574 18.2426 6.75004 17 6.75004H4.75ZM5.07107 5.25004H17.25V4.30606C17.25 3.54537 16.5763 2.96104 15.8232 3.06862L5.02566 4.61113C4.86749 4.63373 4.75 4.76919 4.75 4.92897C4.75 5.10629 4.89375 5.25004 5.07107 5.25004ZM7.25 12C7.25 11.5858 7.58579 11.25 8 11.25H16C16.4142 11.25 16.75 11.5858 16.75 12C16.75 12.4143 16.4142 12.75 16 12.75H8C7.58579 12.75 7.25 12.4143 7.25 12ZM7.25 15.5C7.25 15.0858 7.58579 14.75 8 14.75H13.5C13.9142 14.75 14.25 15.0858 14.25 15.5C14.25 15.9143 13.9142 16.25 13.5 16.25H8C7.58579 16.25 7.25 15.9143 7.25 15.5Z" fill="currentColor"/>
-                </svg>
-              )}
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path fillRule="evenodd" clipRule="evenodd" d="M15.6111 1.5837C17.2678 1.34703 18.75 2.63255 18.75 4.30606V5.68256C19.9395 6.31131 20.75 7.56102 20.75 9.00004V19C20.75 21.0711 19.0711 22.75 17 22.75H7C4.92893 22.75 3.25 21.0711 3.25 19V5.00004C3.25 4.99074 3.25017 4.98148 3.2505 4.97227C3.25017 4.95788 3.25 4.94344 3.25 4.92897C3.25 4.02272 3.91638 3.25437 4.81353 3.12621L15.6111 1.5837ZM4.75 6.75004V19C4.75 20.2427 5.75736 21.25 7 21.25H17C18.2426 21.25 19.25 20.2427 19.25 19V9.00004C19.25 7.7574 18.2426 6.75004 17 6.75004H4.75ZM5.07107 5.25004H17.25V4.30606C17.25 3.54537 16.5763 2.96104 15.8232 3.06862L5.02566 4.61113C4.86749 4.63373 4.75 4.76919 4.75 4.92897C4.75 5.10629 4.89375 5.25004 5.07107 5.25004ZM7.25 12C7.25 11.5858 7.58579 11.25 8 11.25H16C16.4142 11.25 16.75 11.5858 16.75 12C16.75 12.4143 16.4142 12.75 16 12.75H8C7.58579 12.75 7.25 12.4143 7.25 12ZM7.25 15.5C7.25 15.0858 7.58579 14.75 8 14.75H13.5C13.9142 14.75 14.25 15.0858 14.25 15.5C14.25 15.9143 13.9142 16.25 13.5 16.25H8C7.58579 16.25 7.25 15.9143 7.25 15.5Z" fill="currentColor"/>
+              </svg>
             </button>
             <button
               onClick={handleExportXlsx}
@@ -624,6 +619,17 @@ export default function ExportPage() {
           </div>
         }
       />
+
+      {statementDownloadOpen && (
+        <StatementDownloadModal
+          month={month}
+          monthLabel={monthLabel}
+          hasEvents={events.length > 0}
+          downloadTable={downloadStatementTable}
+          downloadFile={downloadFile}
+          onClose={() => setStatementDownloadOpen(false)}
+        />
+      )}
 
       {calOpen && (
         <MonthPicker
