@@ -82,7 +82,13 @@
 html, body {
   background-color: #F7F4F1;
   color: #2c1a0e;
-  overscroll-behavior: none;
+  /*
+    Только по горизонтали: сплошной overscroll-behavior: none на десктопе
+    (Chrome/трекпад) иногда блокирует вообще любую прокрутку колесом/
+    тачпадом на всей странице, а не только горизонтальный отскок/жест
+    "назад-вперёд", который и нужно было погасить.
+  */
+  overscroll-behavior-x: none;
   font-family: 'Roboto Slab', serif;
   /* Запретить выделение и копирование текста */
   -webkit-user-select: none;
