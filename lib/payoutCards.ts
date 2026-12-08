@@ -12,25 +12,50 @@ export interface PayoutCard {
   amounts: Partial<Record<ChoirType, number>>
 }
 
-function memberKey(member: Member) {
-  const [lastName, firstName, legacyPatronymic] = member.name.trim().split(/\s+/)
-  const patronymic = (member.patronymic?.trim() || legacyPatronymic)?.[0] ?? ''
-  return firstName
-    ? `${lastName} ${firstName} ${patronymic}`.normalize('NFC').toLocaleLowerCase('ru-RU')
-    : member._id
+function memberIdentity(member: Member) {
+  const [lastName, firstName = '', legacyPatronymic] = member.name.trim().split(/\s+/)
+  const normalize = (value: string) => value.normalize('NFC').toLocaleLowerCase('ru-RU')
+  const name = normalize(firstName).replace(/^(\p{L})\.$/u, '$1')
+  const initial = name[0] ?? ''
+  const patronymic = normalize((member.patronymic?.trim() || legacyPatronymic)?.[0] ?? '')
+  const key = name ? `${normalize(lastName)} ${initial} ${patronymic}` : member._id
+  return { key, name, initial }
+}
+
+function groupByMember(rows: PayoutRow[]): PayoutRow[][] {
+  const candidates = new Map<string, { initial: string; byFirstName: Map<string, PayoutRow[]> }>()
+  for (const row of rows) {
+    const { key, name, initial } = memberIdentity(row.member)
+    let candidate = candidates.get(key)
+    if (!candidate) {
+      candidate = { initial, byFirstName: new Map() }
+      candidates.set(key, candidate)
+    }
+    const group = candidate.byFirstName.get(name)
+    if (group) group.push(row)
+    else candidate.byFirstName.set(name, [row])
+  }
+
+  const groups: PayoutRow[][] = []
+  for (const { initial, byFirstName } of candidates.values()) {
+    const abbreviated = byFirstName.get(initial)
+    if (byFirstName.size === 2 && abbreviated?.length === 1) {
+      const full = [...byFirstName.entries()].find(([name]) => name !== initial)?.[1]
+      // Инициал можно сопоставить с полным именем, если в обоих хорах вместе только два кандидата.
+      if (full?.length === 1 && full[0].member.choirType !== abbreviated[0].member.choirType) {
+        groups.push([full[0], abbreviated[0]])
+        continue
+      }
+    }
+    groups.push(...byFirstName.values())
+  }
+  return groups
 }
 
 export function getPayoutCards(rows: PayoutRow[], mergeChoirs: boolean): PayoutCard[] {
-  const groups = new Map<string, PayoutRow[]>()
-  for (const row of rows) {
-    const key = mergeChoirs ? memberKey(row.member) : row.member._id
-    const group = groups.get(key)
-    if (group) group.push(row)
-    else groups.set(key, [row])
-  }
-
+  const groups = mergeChoirs ? groupByMember(rows) : rows.map(row => [row])
   const cards: PayoutCard[] = []
-  for (const group of groups.values()) {
+  for (const group of groups) {
     const listed = group.filter(row => row.listed)
     if (listed.length === 0) continue
     // У каждого хора свои ID. Не объединяем тёзок, если внутри хора есть дубликаты ФИО.
