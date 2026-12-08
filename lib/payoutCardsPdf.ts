@@ -5,8 +5,8 @@ import type { PayoutCard } from './payoutCards'
 const mm = (value: number) => value * 72 / 25.4
 const COLUMNS = 2
 const ROWS = 5
-const MARGIN = mm(7)
-const GUTTER = mm(3)
+const CARD_WIDTH = mm(140)
+const CARD_HEIGHT = mm(36.8)
 const FACE_WIDTH = mm(70)
 const TEXT_INSET = mm(3)
 const FLAP_HEIGHT = mm(18)
@@ -22,21 +22,18 @@ function drawCard(
   mergeChoirs: boolean,
   x: number,
   y: number,
-  width: number,
-  height: number,
 ) {
-  const leftFold = x + (width - FACE_WIDTH) / 2
+  const leftFold = x + (CARD_WIDTH - FACE_WIDTH) / 2
   const rightFold = leftFold + FACE_WIDTH
   const left = leftFold + TEXT_INSET
   const right = rightFold - TEXT_INSET
   const textWidth = right - left
-  const flapFold = y + height - FLAP_HEIGHT
+  const flapFold = y + CARD_HEIGHT - FLAP_HEIGHT
 
-  doc.lineWidth(0.65).strokeColor('#282828').rect(x, y, width, height).stroke()
   doc.save().lineWidth(0.55).strokeColor('#707070').dash(3, { space: 2 })
-    .moveTo(leftFold, y).lineTo(leftFold, y + height)
-    .moveTo(rightFold, y).lineTo(rightFold, y + height)
-    .moveTo(x, flapFold).lineTo(x + width, flapFold).stroke().restore()
+    .moveTo(leftFold, y).lineTo(leftFold, y + CARD_HEIGHT)
+    .moveTo(rightFold, y).lineTo(rightFold, y + CARD_HEIGHT)
+    .moveTo(x, flapFold).lineTo(x + CARD_WIDTH, flapFold).stroke().restore()
 
   const heading = `${card.name} · ${monthLabel}`
   doc.fillColor('#161616').fontSize(12)
@@ -87,11 +84,19 @@ export function createPayoutCardsPdf(cards: PayoutCard[], month: string, mergeCh
     cards.forEach((card, index) => {
       const position = index % cardsPerPage
       if (position === 0) doc.addPage()
-      const width = (doc.page.width - 2 * MARGIN - (COLUMNS - 1) * GUTTER) / COLUMNS
-      const height = (doc.page.height - 2 * MARGIN - (ROWS - 1) * GUTTER) / ROWS
-      const x = MARGIN + (position % COLUMNS) * (width + GUTTER)
-      const y = MARGIN + Math.floor(position / COLUMNS) * (height + GUTTER)
-      drawCard(doc, card, monthLabel, mergeChoirs, x, y, width, height)
+      const column = position % COLUMNS
+      const row = Math.floor(position / COLUMNS)
+      const x = (doc.page.width - COLUMNS * CARD_WIDTH) / 2 + column * CARD_WIDTH
+      const y = (doc.page.height - ROWS * CARD_HEIGHT) / 2 + row * CARD_HEIGHT
+      const right = x + CARD_WIDTH
+      const bottom = y + CARD_HEIGHT
+
+      // Общие границы уже нарисованы у карточек сверху и слева.
+      doc.lineWidth(0.65).strokeColor('#282828').moveTo(right, y).lineTo(right, bottom).lineTo(x, bottom)
+      if (column === 0) doc.lineTo(x, y)
+      if (row === 0) doc.moveTo(x, y).lineTo(right, y)
+      doc.stroke()
+      drawCard(doc, card, monthLabel, mergeChoirs, x, y)
     })
     doc.end()
   })
