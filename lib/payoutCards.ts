@@ -47,7 +47,10 @@ function groupByMember(rows: PayoutRow[]): PayoutRow[][] {
         continue
       }
     }
-    groups.push(...byFirstName.values())
+    for (const [name, group] of byFirstName) {
+      // Нулевые дубли полного имени не мешают объединить две выплаты.
+      groups.push(name !== initial && group.length > 2 ? group.filter(row => row.amount !== 0) : group)
+    }
   }
   return groups
 }
@@ -58,7 +61,7 @@ export function getPayoutCards(rows: PayoutRow[], mergeChoirs: boolean): PayoutC
   for (const group of groups) {
     const listed = group.filter(row => row.listed)
     if (listed.length === 0) continue
-    // У каждого хора свои ID. Не объединяем тёзок, если внутри хора есть дубликаты ФИО.
+    // У каждого хора свои ID. Объединяем только одну запись от каждого хора.
     const [first, second] = group
     if (group.length === 2 && first.member.choirType !== second.member.choirType) {
       const { member } = listed[0]
